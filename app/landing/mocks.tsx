@@ -1,6 +1,5 @@
 import type { ComponentType, ReactNode, SVGProps } from "react";
 import {
-  Archive,
   ArrowDown,
   ArrowUp,
   Bell,
@@ -12,39 +11,24 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  Copy,
   CornerDownLeft,
   Expand,
-  FileText,
-  Image as ImageIcon,
-  Inbox,
-  Mail,
   Menu,
-  MoreHorizontal,
   PanelLeft,
-  Pencil,
-  Pin,
   Plus,
   Search,
-  Send,
-  Settings,
   SlidersHorizontal,
-  Smile,
   Sparkles,
-  Star,
   Tag,
-  Trash,
   TriangleAlert,
   User,
   X,
   Zap,
-  Forward,
-  Reply,
-  MessageSquare,
-  Ban,
 } from "lucide-react";
 
 import { cn } from "@/components/zero";
+
+import { Logo } from "../components/logo";
 
 /* ---------------------------------------------------------------------------
    Product pictures for the landing page, drawn to the measured layout of the
@@ -136,29 +120,6 @@ const STARRED: Row[] = [
   { mark: <Mark letter="O" color="#FAFAFA" />, name: "Orbit Labs", count: 2, date: "S25", line: "Satellite data for insurers", glyphs: ["warn", "bell", "person"] },
 ];
 
-const ALL: Row[] = [
-  { mark: <Mark letter="K" color="#8B7CF6" />, name: "Kestrel", date: "S25", line: "Payments for marketplaces", glyphs: ["warn", "bell"] },
-  { mark: <Mark letter="B" color="#EF4444" />, name: "Brightwater", date: "W25", line: "Water quality sensors for cities", glyphs: ["bell", "tag"] },
-  { mark: <Person initials="H" bg="#3A3A3A" fg="#FAFAFA" />, name: "Halcyon", date: "F24", line: "Sleep tracking for shift workers", glyphs: ["person"] },
-  { mark: <Mark letter="J" color="#F87171" />, name: "Juniper", date: "X25", line: "Bookkeeping for small agencies", glyphs: ["bell"] },
-  { mark: <Mark letter="F" color="#F5A524" />, name: "Fathom", count: 5, date: "S24", line: "Search for internal documents", glyphs: ["bell", "person"] },
-  { mark: <Mark letter="D" color="#A3E635" />, name: "Dune Robotics", count: 2, date: "W24", line: "Warehouse picking robots", glyphs: ["warn", "bell"] },
-  { mark: <Mark letter="C" color="#60A5FA" />, name: "Cobalt", date: "S24", line: "Fleet maintenance scheduling", glyphs: ["tag"] },
-];
-
-function ListHeader({ title = "Companies" }: { title?: string }) {
-  return (
-    <div className="flex h-[45.5px] items-center gap-2 border-b border-[#1F1F1F] px-[17px] text-[14px]">
-      <PanelLeft className="size-[14px] text-[#A1A1A1]" />
-      <span className="text-[#FAFAFA]">{title}</span>
-      <span className="ml-auto flex items-center gap-1 text-[13px] text-[#A1A1A1]">
-        <Check className="size-[13px]" /> Select
-      </span>
-      <SlidersHorizontal className="ml-4 size-[13px] text-[#A1A1A1]" />
-    </div>
-  );
-}
-
 function ListSearch() {
   return (
     <div className="flex h-[28px] items-center gap-2 rounded-[6px] bg-[#202020] px-[9px] text-[13px] text-[#8A8A8A]">
@@ -166,276 +127,6 @@ function ListSearch() {
       <span className="flex-1">Search</span>
       <span className="rounded-[4px] bg-[#2C2C2C] px-[5px] py-px font-z-mono text-[11px] text-[#A1A1A1]">⌘K</span>
     </div>
-  );
-}
-
-function TabRow({ label, icon: I, color, rest }: { label: string; icon: Icon; color: string; rest: Icon[] }) {
-  return (
-    <div className="flex gap-[7px]">
-      <span className="flex h-[28px] flex-1 items-center justify-center gap-[6px] rounded-[6px] text-[13px] font-medium text-white" style={{ background: color }}>
-        <I className="size-[13px]" style={{ fill: "currentColor" }} /> {label}
-      </span>
-      {rest.map((R, i) => (
-        <span key={i} className="grid size-[28px] place-items-center rounded-[6px] bg-[#2C2C2C] text-[#A1A1A1]">
-          <R className="size-[13px]" style={{ fill: "currentColor" }} />
-        </span>
-      ))}
-    </div>
-  );
-}
-
-// ----------------------------------------------------------------- hero app window
-
-function SideItem({ icon: I, label, count, active }: { icon: Icon; label: string; count?: number; active?: boolean }) {
-  return (
-    <div className={cn("flex h-[28px] items-center gap-[8px] rounded-[6px] px-[8px] text-[13.5px]", active ? "bg-[#1F1F1F] text-[#FAFAFA]" : "text-[#D4D4D4]")}>
-      <I className="size-[14px] text-[#A1A1A1]" />
-      <span className="flex-1">{label}</span>
-      {count !== undefined ? <span className="text-[13px] text-[#8A8A8A]">{count}</span> : null}
-    </div>
-  );
-}
-
-function FoundChip({ color, icon: I, name, size }: { color: string; icon: Icon; name: string; size: string }) {
-  return (
-    <span className="inline-flex h-[24px] items-center gap-[6px] rounded-[6px] bg-[#262626] px-[8px] text-[13px] text-[#FAFAFA]">
-      <I className="size-[12px]" style={{ color }} strokeWidth={2.4} />
-      {name}
-      <span className="text-[#8A8A8A]">{size}</span>
-    </span>
-  );
-}
-
-function SmallButton({ icon: I, children }: { icon: Icon; children: ReactNode }) {
-  return (
-    <span className="inline-flex h-[24px] items-center gap-[6px] rounded-[6px] bg-[#2A2A2A] px-[8px] text-[13px] text-[#FAFAFA]">
-      <I className="size-[13px] text-[#A1A1A1]" />
-      {children}
-    </span>
-  );
-}
-
-function Reactions() {
-  return (
-    <span className="flex h-[24px] items-center gap-[6px] rounded-full border border-dashed border-[#3A3A3A] px-[8px] text-[#A1A1A1]">
-      <Smile className="size-[13px]" />
-      <Plus className="size-[12px]" />
-    </span>
-  );
-}
-
-function Source({
-  mark,
-  title,
-  to,
-  date,
-  children,
-  extra,
-  last,
-}: {
-  mark: ReactNode;
-  title: string;
-  to: string;
-  date: string;
-  children?: ReactNode;
-  extra?: ReactNode;
-  last?: boolean;
-}) {
-  return (
-    <div className={cn("px-[18px] pt-[20px] pb-[18px]", !last && "border-b border-[#232323]")}>
-      <div className="flex gap-[12px]">
-        {mark}
-        <div className="min-w-0 flex-1">
-          <div className="flex justify-between text-[13px] leading-[22px]">
-            <span className="text-[#FAFAFA]">{title}</span>
-            <span className="text-[#8A8A8A]">{date}</span>
-          </div>
-          <div className="text-[13px] leading-[22px] text-[#8A8A8A]">{to}</div>
-        </div>
-      </div>
-      {children ? <div className="mt-[18px] text-[13px] leading-[21px] text-[#E5E5E5]">{children}</div> : null}
-      {extra}
-      {children ? (
-        <div className="mt-[18px] flex items-center gap-[10px]">
-          <SmallButton icon={Copy}>Copy</SmallButton>
-          <SmallButton icon={Forward}>Open page</SmallButton>
-          <span className="flex-1" />
-          <Reactions />
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-/** The full-width product shot under the hero. */
-export function AppWindow() {
-  return (
-    <Mock className="relative">
-      {/* hairlines across the page, 8px in from each edge */}
-      <div className="absolute inset-x-2 top-0 h-px bg-[#313135]" />
-      <div className="absolute inset-x-2 bottom-0 h-px bg-[#313135]" />
-      <div className="mx-auto h-[913px] max-w-[1280px] border-x border-[#313135] bg-[#141414] px-px py-px">
-        <div className="flex h-full gap-[4px] pt-[5px] pr-[3px] pb-[3px]">
-          {/* sidebar */}
-          <aside className="hidden w-[248px] shrink-0 flex-col px-[14px] pt-[22px] pb-[18px] lg:flex">
-            <div className="flex items-center gap-[6px]">
-              <span className="relative grid size-[22px] place-items-center rounded-[6px] border border-[#1A66E0] bg-[#1C1C1C] text-[12px] font-medium">
-                Y
-                <span className="absolute -right-1 -bottom-1 grid size-[11px] place-items-center rounded-full bg-[#1A66E0]">
-                  <Check className="size-[7px] text-white" strokeWidth={4} />
-                </span>
-              </span>
-              <span className="grid size-[22px] place-items-center rounded-[6px] bg-[#262626] text-[12px] font-medium">L</span>
-              <span className="grid size-[22px] place-items-center rounded-[6px] bg-[#262626] text-[#A1A1A1]">
-                <Plus className="size-[12px]" />
-              </span>
-              <MoreHorizontal className="ml-auto size-[15px] text-[#A1A1A1]" />
-            </div>
-            <div className="mt-[16px] text-[13px] leading-[22px] text-[#FAFAFA]">Outreach Lists</div>
-            <div className="text-[13px] leading-[22px] text-[#8A8A8A]">you@local.workspace</div>
-            <div className="mt-[12px] flex h-[28px] items-center justify-center gap-[6px] rounded-[6px] bg-[#2A2A2A] text-[13px] text-[#FAFAFA]">
-              <Pencil className="size-[13px]" /> New scrape
-            </div>
-            <div className="mt-[28px] px-[8px] text-[13px] text-[#8A8A8A]">Core</div>
-            <div className="mt-[10px] flex flex-col gap-[11px]">
-              <SideItem icon={Inbox} label="Companies" count={312} active />
-              <SideItem icon={Star} label="Starred" />
-              <SideItem icon={Pencil} label="Drafts" count={13} />
-              <SideItem icon={Send} label="Exports" />
-            </div>
-            <div className="mt-[30px] flex items-center gap-1 px-[8px] text-[13px] text-[#8A8A8A]">
-              Management <ChevronDown className="size-[12px]" />
-            </div>
-            <div className="mt-[10px] flex flex-col gap-[11px]">
-              <SideItem icon={Archive} label="Archive" />
-              <SideItem icon={Ban} label="Failed" count={24} />
-              <SideItem icon={Trash} label="Removed" />
-            </div>
-            <div className="mt-auto flex flex-col gap-[11px]">
-              <SideItem icon={Settings} label="Settings" />
-              <SideItem icon={MessageSquare} label="Support" />
-            </div>
-          </aside>
-
-          {/* company list */}
-          <section className="flex w-full shrink-0 flex-col overflow-hidden rounded-[10px] border border-[#202020] bg-[#1A1A1A] md:w-[337px]">
-            <ListHeader />
-            <div className="flex flex-col gap-[14px] px-[17px] pt-[18px]">
-              <ListSearch />
-              <TabRow label="With email" icon={Zap} color="#1A66E0" rest={[TriangleAlert, User, Bell, Tag]} />
-            </div>
-            <div className="px-[17px] pt-[24px] pb-[6px] text-[13px] text-[#8A8A8A]">Starred [3]</div>
-            <div className="flex flex-col px-[7px]">
-              <ListRow r={STARRED[0]} />
-              <ListRow r={STARRED[1]} selected />
-              <ListRow r={STARRED[2]} />
-            </div>
-            <div className="px-[17px] pt-[16px] pb-[6px] text-[13px] text-[#8A8A8A]">All [309]</div>
-            <div className="flex flex-col px-[7px]">
-              {ALL.map((r) => (
-                <ListRow key={r.name} r={r} />
-              ))}
-            </div>
-          </section>
-
-          {/* company detail */}
-          <section className="hidden min-w-0 flex-1 flex-col overflow-hidden rounded-[10px] border border-[#202020] bg-[#1A1A1A] md:flex">
-            <div className="flex h-[45.5px] shrink-0 items-center gap-[12px] border-b border-[#1F1F1F] px-[18px] text-[#A1A1A1]">
-              <X className="size-[14px]" />
-              <span className="h-[14px] w-px bg-[#2A2A2A]" />
-              <ChevronLeft className="size-[14px]" />
-              <ChevronRight className="-ml-1 size-[14px]" />
-              <span className="flex-1" />
-              <span className="grid size-[26px] place-items-center rounded-[6px] bg-[#2A2A2A]">
-                <Pin className="size-[13px] text-[#F5A524]" style={{ fill: "#F5A524" }} />
-              </span>
-              <span className="flex h-[26px] items-center gap-[6px] rounded-[6px] bg-[#2A2A2A] px-[9px] text-[13px] text-[#FAFAFA]">
-                <Reply className="size-[13px] text-[#A1A1A1]" /> Copy all
-              </span>
-              {[Star, Archive, MoreHorizontal].map((I, i) => (
-                <span key={i} className="grid size-[26px] place-items-center rounded-[6px] bg-[#2A2A2A]">
-                  <I className="size-[13px]" style={i === 0 ? { fill: "currentColor" } : undefined} />
-                </span>
-              ))}
-              <span className="grid size-[26px] place-items-center rounded-[6px] bg-[#3A1616] text-[#F87171]">
-                <Trash className="size-[13px]" />
-              </span>
-            </div>
-
-            <div className="px-[18px] pt-[18px]">
-              <div className="text-[15px] leading-[24px] text-[#FAFAFA]">
-                Northwind · Developer tools for data teams <span className="text-[#8A8A8A]">[3]</span>
-              </div>
-              <div className="mt-[2px] flex items-center gap-[6px] text-[13px] text-[#8A8A8A]">
-                <Calendar className="size-[12px]" /> Summer 2025 · San Francisco
-              </div>
-              <div className="mt-[16px] flex items-center gap-[8px]">
-                <span className="flex">
-                  <span className="grid size-[24px] place-items-center rounded-l-[6px] bg-[#16A34A]">
-                    <User className="size-[13px] text-white" style={{ fill: "white" }} />
-                  </span>
-                  <span className="grid size-[24px] place-items-center rounded-r-[6px] bg-[#8B5CF6]">
-                    <Bell className="size-[13px] text-white" style={{ fill: "white" }} />
-                  </span>
-                </span>
-                <ChevronDown className="size-[13px] text-[#8A8A8A]" />
-                <span className="mx-[6px] h-[18px] w-px bg-[#2A2A2A]" />
-                {[
-                  ["MA", "Maya", "#F5A524"],
-                  ["LE", "Leo", "#A1A1A1"],
-                  ["PR", "Priya", "#C084FC"],
-                ].map(([i, n, c]) => (
-                  <span key={n} className="flex h-[24px] items-center gap-[6px] rounded-full bg-[#202020] pr-[9px] pl-[3px] text-[13px] text-[#FAFAFA]">
-                    <Person initials={i} bg={c} size={18} />
-                    {n}
-                  </span>
-                ))}
-              </div>
-
-              <div className="mt-[18px] rounded-[10px] border border-[#6D4FD8] bg-[#232325] px-[14px] py-[12px]">
-                <div className="flex items-center gap-1 text-[12px] text-[#A1A1A1]">
-                  Summary <ChevronDown className="size-[12px]" />
-                </div>
-                <p className="m-0 mt-[8px] text-[13px] leading-[21px] text-[#FAFAFA]">
-                  Developer tools for data teams. Three addresses found across the homepage, the contact page and the team page. The
-                  founders’ address is kept as the best match.
-                </p>
-              </div>
-
-              <div className="mt-[22px] flex items-center gap-1 text-[13px] text-[#FAFAFA]">
-                Emails found <span className="text-[#8A8A8A]">[3]</span> <ChevronDown className="size-[12px] text-[#8A8A8A]" />
-              </div>
-              <div className="mt-[12px] flex flex-wrap gap-[10px]">
-                <FoundChip icon={Mail} color="#F87171" name="founders@northwind" size="home" />
-                <FoundChip icon={FileText} color="#3B82F6" name="hello@northwind" size="contact" />
-                <FoundChip icon={ImageIcon} color="#A855F7" name="press@northwind" size="about" />
-                <FoundChip icon={Mail} color="#EC4899" name="team@northwind" size="team" />
-              </div>
-            </div>
-
-            <div className="mt-[14px] border-t border-[#232323]">
-              <Source mark={<Person initials="H" bg="#F5A524" />} title="northwind.example" to="Homepage · footer" date="March 25, 10:15 AM">
-                Found founders@northwind.example in the page footer, next to the company address. Kept as the best match because it
-                reaches the founders directly.
-              </Source>
-              <Source
-                mark={<Person initials="C" bg="#A78BFA" />}
-                title="northwind.example/contact"
-                to="Contact page"
-                date="March 25, 2:30 PM"
-              >
-                Found hello@northwind.example next to the contact form, and a phone number that was left out of the export. The page
-                also links to a careers page that was checked next.
-                <br />
-                <br />
-                Both addresses are in the CSV, with the page they came from.
-              </Source>
-              <Source mark={<Person initials="T" bg="#71717A" fg="#FAFAFA" />} title="northwind.example/team" to="Team page" date="March 25, 3:45 PM" last />
-            </div>
-          </section>
-        </div>
-      </div>
-    </Mock>
   );
 }
 
@@ -681,7 +372,7 @@ export function SearchShot() {
           </span>
         </div>
         <div className="flex justify-center pt-[16px]">
-          <PixelMark size={28} />
+          <Logo size={36} variant="dark" />
         </div>
         <div className="mt-[72px] text-center text-[14px] text-[#FAFAFA]">Search every company you’ve scraped</div>
         <div className="mt-[6px] text-center text-[14px] text-[#A1A1A1]">Filter by batch, industry, hiring or email status</div>
@@ -707,16 +398,3 @@ export function SearchShot() {
     </Mock>
   );
 }
-
-// ----------------------------------------------------------------- logo
-
-/** Pixel-art mark: an "@" drawn on a 7×7 grid. */
-export function PixelMark({ size = 22, className }: { size?: number; className?: string }) {
-  const rows = ["0111110", "1000001", "1011101", "1010101", "1011111", "1000000", "0111110"];
-  return (
-    <svg width={size} height={size} viewBox="0 0 7 7" shapeRendering="crispEdges" aria-hidden className={className}>
-      {rows.flatMap((r, y) => [...r].map((c, x) => (c === "1" ? <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" fill="currentColor" /> : null)))}
-    </svg>
-  );
-}
-

@@ -18,7 +18,8 @@ export const metadata: Metadata = {
 };
 
 // Runs before paint: picks the saved theme, else the system one, so the page never flashes light.
-const themeScript = `(function(){try{var t=localStorage.getItem("theme");if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.classList.toggle("dark",t==="dark")}catch(e){}})()`;
+// The dashboard preview (shown on the landing page) is always dark.
+const themeScript = `(function(){try{var t=localStorage.getItem("theme");if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";if(location.pathname.indexOf("/dashboard/preview")===0)t="dark";document.documentElement.classList.toggle("dark",t==="dark")}catch(e){}})()`;
 
 export default function RootLayout({
   children,

@@ -5,14 +5,14 @@ import { ArrowUp, LayoutDashboard, Palette } from "lucide-react";
 import { ZeroRoot } from "@/components/zero";
 
 import {
-  AppWindow,
   ComposerShot,
   FeatureListShot,
   FeaturePaletteShot,
   FeatureSummaryShot,
-  PixelMark,
   SearchShot,
 } from "./landing/mocks";
+import { Logo } from "./components/logo";
+import { DashboardFrame } from "./landing/dashboard-frame";
 import { LandingNav } from "./landing/nav";
 import { DITHER } from "./landing/texture";
 
@@ -106,7 +106,7 @@ export default function Landing() {
           </section>
 
           <div className="mt-[56px]">
-            <AppWindow />
+            <DashboardFrame />
           </div>
         </div>
       </div>
@@ -165,9 +165,7 @@ export default function Landing() {
             <footer className="mx-auto mt-auto w-full max-w-[900px] pb-[46px]">
               <div className="flex flex-wrap justify-between gap-10">
                 <div>
-                  <span className="text-white">
-                    <PixelMark size={24} />
-                  </span>
+                  <Logo size={34} variant="dark" alt={PRODUCT} />
                   <div className="mt-[16px] flex gap-[10px]">
                     {[
                       { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },

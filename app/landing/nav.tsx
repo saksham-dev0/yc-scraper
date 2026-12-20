@@ -6,7 +6,7 @@ import { Sheet, Star } from "lucide-react";
 
 import { DropdownMenu } from "@/components/zero";
 
-import { PixelMark } from "./mocks";
+import { Logo } from "../components/logo";
 
 /* Floating nav, measured from the reference: 864×61, #1E1E1E, radius 12, 24px from the top.
    The two menus are real dropdowns (Zero DropdownMenu) restyled as plain text triggers. */
@@ -26,9 +26,8 @@ export function LandingNav() {
         aria-label="Main"
         className="flex h-[61px] w-full max-w-[864px] items-center rounded-[12px] border-t border-[#232324] bg-[#1E1E1E] pr-[24px] pl-[22px]"
       >
-        <Link href="/" className="flex flex-col items-center text-white" aria-label="YC Scraper home">
-          <PixelMark size={22} />
-          <span className="mt-[2px] text-[10px] leading-none text-[#A1A1A1]">free</span>
+        <Link href="/" className="flex items-center" aria-label="YC Scraper home">
+          <Logo size={34} variant="dark" />
         </Link>
         <div className="ml-[40px] hidden items-center gap-[36px] md:flex">
           <DropdownMenu
