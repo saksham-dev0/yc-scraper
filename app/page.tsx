@@ -15,6 +15,7 @@ import { Logo } from "./components/logo";
 import { DashboardFrame } from "./landing/dashboard-frame";
 import { LandingNav } from "./landing/nav";
 import { DITHER } from "./landing/texture";
+import { Reveal, ScrollTilt } from "./landing/reveal";
 
 /* ---------------------------------------------------------------------------
    Landing page in the Zero style. Layout, sizes, gaps and colours are
@@ -29,12 +30,16 @@ const PRODUCT = "YC Scraper";
 function SectionHeading({ eyebrow, first, second }: { eyebrow: string; first: string; second: string }) {
   return (
     <div className="text-center">
-      <p className="m-0 text-[20px] leading-[28px] font-light text-[#6F6F6F]">{eyebrow}</p>
-      <h2 className="m-0 mt-[30px] text-[44px] leading-[1] font-medium tracking-[-0.01em] text-white sm:text-[60px] sm:leading-[60px]">
-        {first}
-        <br />
-        <span className="text-[#6F6F6F]">{second}</span>
-      </h2>
+      <Reveal>
+        <p className="m-0 text-[20px] leading-[28px] font-light text-[#6F6F6F]">{eyebrow}</p>
+      </Reveal>
+      <Reveal delay={0.1}>
+        <h2 className="m-0 mt-[30px] text-[44px] leading-[1] font-medium tracking-[-0.01em] text-white sm:text-[60px] sm:leading-[60px]">
+          {first}
+          <br />
+          <span className="text-[#6F6F6F]">{second}</span>
+        </h2>
+      </Reveal>
     </div>
   );
 }
@@ -91,23 +96,29 @@ export default function Landing() {
 
           {/* ------------------------------ Hero ------------------------------ */}
           <section className="px-4 pt-[43px] text-center">
-            <h1 className="m-0 text-[40px] leading-[1.05] font-medium tracking-[-0.01em] text-white sm:text-[60px] sm:leading-[60px]">
-              YC Founder Emails,
-              <br />
-              Found While You Wait
-            </h1>
-            <p className="m-0 mt-[13px] text-[18px] leading-[27px] text-[#B7B7B7]">
-              {PRODUCT} is a scraper for the YC directory that finds contact emails, so you don’t have to.
-            </p>
-            <p className="m-0 mt-[18px] text-[12px] leading-[16px] text-[#757575]">No sign-up required.</p>
-            <div className="mt-[16px] inline-flex h-[29px] items-center gap-[8px] rounded-full border border-[#232324] bg-[#1E1E1E] px-[18px] text-[14.5px] text-[#E5E5E5]">
-              Built on the public <span className="text-white">YC directory</span>
-            </div>
+            <Reveal y={20}>
+              <h1 className="m-0 text-[40px] leading-[1.05] font-medium tracking-[-0.01em] text-white sm:text-[60px] sm:leading-[60px]">
+                YC Founder Emails,
+                <br />
+                Found While You Wait
+              </h1>
+            </Reveal>
+            <Reveal y={20} delay={0.12}>
+              <p className="m-0 mt-[13px] text-[18px] leading-[27px] text-[#B7B7B7]">
+                {PRODUCT} is a scraper for the YC directory that finds contact emails, so you don’t have to.
+              </p>
+              <p className="m-0 mt-[18px] text-[12px] leading-[16px] text-[#757575]">No sign-up required.</p>
+            </Reveal>
+            <Reveal y={20} delay={0.24}>
+              <div className="mt-[16px] inline-flex h-[29px] items-center gap-[8px] rounded-full border border-[#232324] bg-[#1E1E1E] px-[18px] text-[14.5px] text-[#E5E5E5]">
+                Built on the public <span className="text-white">YC directory</span>
+              </div>
+            </Reveal>
           </section>
 
-          <div className="mt-[56px]">
+          <ScrollTilt className="mt-[56px]">
             <DashboardFrame />
-          </div>
+          </ScrollTilt>
         </div>
       </div>
 
@@ -115,34 +126,36 @@ export default function Landing() {
         {/* ------------------------------ Speed ------------------------------ */}
         <section id="how" className="scroll-mt-8 px-4 pt-[223px]">
           <SectionHeading eyebrow="Designed for people who value their time" first="Speed Is Everything" second="Emails in seconds" />
-          <div className="mt-[41px]">
+          <Reveal className="mt-[41px]" delay={0.2} y={40}>
             <ComposerShot />
-          </div>
+          </Reveal>
         </section>
 
         {/* ------------------------------ Features ------------------------------ */}
         <section id="features" className="mx-auto grid max-w-[1250px] scroll-mt-8 gap-[49px] px-4 pt-[220px] md:grid-cols-3 md:px-0">
-          {FEATURES.map((f) => (
-            <article key={f.title}>
-              <div className="relative h-[384px] overflow-hidden rounded-[16px] bg-[#262626]">{f.shot}</div>
-              <h3 className="m-0 mt-[24px] text-[18px] leading-[26px] font-normal text-white">{f.title}</h3>
-              <p className="m-0 mt-[10px] max-w-[360px] text-[14px] leading-[20px] text-[#979797]">{f.body}</p>
-            </article>
+          {FEATURES.map((f, i) => (
+            <Reveal key={f.title} delay={i * 0.12} y={40} amount={0.2}>
+              <article>
+                <div className="relative h-[384px] overflow-hidden rounded-[16px] bg-[#262626]">{f.shot}</div>
+                <h3 className="m-0 mt-[24px] text-[18px] leading-[26px] font-normal text-white">{f.title}</h3>
+                <p className="m-0 mt-[10px] max-w-[360px] text-[14px] leading-[20px] text-[#979797]">{f.body}</p>
+              </article>
+            </Reveal>
           ))}
         </section>
 
         {/* ------------------------------ Search ------------------------------ */}
         <section id="search" className="scroll-mt-8 px-4 pt-[213px]">
           <SectionHeading eyebrow="Every company you’ve scraped, one search away" first="Find Anyone" second="Get their email" />
-          <div className="mt-[16px]">
+          <Reveal className="mt-[16px]" delay={0.2} y={40}>
             <SearchShot />
-          </div>
+          </Reveal>
         </section>
 
         {/* ------------------------------ CTA + footer card ------------------------------ */}
         <section className="px-[24px] pt-[495px] pb-[16px]">
           <div className="flex min-h-[1362px] flex-col rounded-[12px] px-6" style={{ backgroundImage: CTA_BG, backgroundColor: "#1A1A1A" }}>
-            <div className="pt-[353px] text-center">
+            <Reveal className="pt-[353px] text-center" y={40}>
               <h2
                 className="m-0 bg-clip-text text-[48px] leading-[1.1] font-bold tracking-[-0.02em] text-transparent sm:text-[86px] sm:leading-[100px]"
                 style={{ backgroundImage: "linear-gradient(to bottom, #85878D 0%, #85878D 50%, #6B6D71 58%, #1F1F1F 100%)" }}
@@ -160,7 +173,7 @@ export default function Landing() {
               >
                 Get Started
               </Link>
-            </div>
+            </Reveal>
 
             <footer className="mx-auto mt-auto w-full max-w-[900px] pb-[46px]">
               <div className="flex flex-wrap justify-between gap-10">
