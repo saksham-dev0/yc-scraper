@@ -195,3 +195,210 @@ button:disabled,
   --ai-from: oklch(0.74 0.13 3.5);
   --ai-to: oklch(0.72 0.15 259.4);
 }
+
+/* =========================== Zero design system =========================== */
+/* ---------------------------------------------------------------------------
+   Zero design system: tokens and Tailwind utilities.
+
+   Token names and values are copied from
+   app/design-system/zero-design-system/tokens.css (the source of truth).
+   Kept inline in globals.css (not @import-ed): Turbopack's dev server did not
+   pick up a newly @import-ed stylesheet without a restart and cache wipe.
+   They are scoped to `.zero` rather than :root because several names
+   (--border, --success, --warning, --font-sans) are already used by the
+   shadcn/Panelo theme that the dashboard runs on. Put `className="zero"` (or
+   <ZeroRoot>) around anything built from these components.
+
+   Utilities are namespaced `z-`: bg-z-raised, border-z-line-strong,
+   text-z-fg-secondary, rounded-z-md, shadow-z-e2, text-z-h2 …
+--------------------------------------------------------------------------- */
+
+@layer base {
+.zero {
+  /* Neutrals */
+  --bg-base: #0A0A0A;
+  --bg-surface: #141414;
+  --bg-raised: #1C1C1C;
+  --bg-hover: #262626;
+  --border: #262626;
+  --border-strong: #333333;
+  --border-subtle: #1F1F1F;
+  --text-primary: #FAFAFA;
+  --text-secondary: #A1A1A1;
+  --text-tertiary: #8A8A8A;
+  --text-disabled: #555555;
+
+  /* Accents */
+  --accent-blue: #1A66E0;
+  --accent-blue-text: #7AA7F5;
+  --accent-violet: #8B5CF6;
+  --accent-violet-text: #B49CFA;
+
+  /* Status */
+  --warning: #F5A524;
+  --success: #22C55E;
+  --success-text: #4ADE80;
+  --danger: #EF4444;
+  --danger-strong: #DC2626;
+  --danger-text: #F87171;
+
+  /* Tints (badges, alerts) */
+  --tint-blue: rgba(26, 102, 224, 0.18);
+  --tint-violet: rgba(139, 92, 246, 0.18);
+  --tint-warning: rgba(245, 165, 36, 0.15);
+  --tint-success: rgba(34, 197, 94, 0.15);
+  --tint-danger: rgba(239, 68, 68, 0.15);
+
+  /* Inverse (white button, toast, tooltip) */
+  --inverse-bg: #FAFAFA;
+  --inverse-text: #0A0A0A;
+
+  /* Gradient: call-to-action band only */
+  --gradient-dusk: linear-gradient(180deg, #8F82F2 0%, #C99BC2 45%, #F0B97A 100%);
+
+  /* Typography: Geist and Geist Mono come from next/font in app/layout.tsx. */
+  --font-sans: var(--font-geist-sans), 'Geist', Inter, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), 'Geist Mono', ui-monospace, monospace;
+
+  /* Spacing (4px base) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-10: 40px;
+  --space-24: 96px;
+
+  /* Radius */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-dialog: 14px;
+  --radius-full: 999px;
+
+  /* Elevation */
+  --shadow-e2: 0 12px 32px rgba(0, 0, 0, 0.6);
+  --shadow-dialog: 0 24px 48px rgba(0, 0, 0, 0.7);
+  --focus-ring: 0 0 0 4px rgba(139, 92, 246, 0.15);
+  --scrim: rgba(0, 0, 0, 0.6);
+
+  /* Control sizes */
+  --control-sm: 28px;
+  --control-md: 32px;
+  --control-lg: 36px;
+
+  color-scheme: dark;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+}
+
+@theme inline {
+  --color-z-base: var(--bg-base);
+  --color-z-surface: var(--bg-surface);
+  --color-z-raised: var(--bg-raised);
+  --color-z-hover: var(--bg-hover);
+  --color-z-line: var(--border);
+  --color-z-line-strong: var(--border-strong);
+  --color-z-line-subtle: var(--border-subtle);
+  --color-z-fg: var(--text-primary);
+  --color-z-fg-secondary: var(--text-secondary);
+  --color-z-fg-tertiary: var(--text-tertiary);
+  --color-z-fg-disabled: var(--text-disabled);
+  --color-z-blue: var(--accent-blue);
+  --color-z-blue-text: var(--accent-blue-text);
+  --color-z-violet: var(--accent-violet);
+  --color-z-violet-text: var(--accent-violet-text);
+  --color-z-warning: var(--warning);
+  --color-z-success: var(--success);
+  --color-z-success-text: var(--success-text);
+  --color-z-danger: var(--danger);
+  --color-z-danger-strong: var(--danger-strong);
+  --color-z-danger-text: var(--danger-text);
+  --color-z-tint-blue: var(--tint-blue);
+  --color-z-tint-violet: var(--tint-violet);
+  --color-z-tint-warning: var(--tint-warning);
+  --color-z-tint-success: var(--tint-success);
+  --color-z-tint-danger: var(--tint-danger);
+  --color-z-inverse: var(--inverse-bg);
+  --color-z-inverse-fg: var(--inverse-text);
+
+  --font-z-sans: var(--font-sans);
+  --font-z-mono: var(--font-mono);
+
+  --text-z-display: 64px;
+  --text-z-display--line-height: 1.05;
+  --text-z-display--letter-spacing: -0.03em;
+  --text-z-display--font-weight: 500;
+  --text-z-h2: 40px;
+  --text-z-h2--line-height: 1.1;
+  --text-z-h2--letter-spacing: -0.025em;
+  --text-z-h2--font-weight: 500;
+  --text-z-h3: 22px;
+  --text-z-h3--line-height: 1.3;
+  --text-z-h3--letter-spacing: -0.01em;
+  --text-z-h3--font-weight: 500;
+  --text-z-title: 15px;
+  --text-z-title--line-height: 1.4;
+  --text-z-title--font-weight: 600;
+  --text-z-body: 15px;
+  --text-z-body--line-height: 1.5;
+  --text-z-ui: 13px;
+  --text-z-ui--line-height: 1.4;
+  --text-z-caption: 12px;
+  --text-z-caption--line-height: 1.4;
+  --text-z-kbd: 11px;
+  --text-z-kbd--line-height: 1.4;
+
+  --radius-z-sm: var(--radius-sm);
+  --radius-z-md: var(--radius-md);
+  --radius-z-lg: var(--radius-lg);
+  --radius-z-xl: var(--radius-xl);
+  --radius-z-dialog: var(--radius-dialog);
+
+  --shadow-z-e2: var(--shadow-e2);
+  --shadow-z-dialog: var(--shadow-dialog);
+  --shadow-z-focus: var(--focus-ring);
+
+  --background-image-z-dusk: var(--gradient-dusk);
+}
+
+@layer base {
+/* Page background from reference.html: base colour with a 6px dot grid. */
+.zero-page {
+  min-height: 100vh;
+  background-color: var(--bg-base);
+  background-image: radial-gradient(#1A1A1A 1px, transparent 1px);
+  background-size: 6px 6px;
+}
+
+/* Focus: 1px violet + 4px violet ring, keyboard only. Fields draw their own (they use :focus). */
+.zero :where(button, a, [role="tab"], [role="switch"], [role="radio"], [role="menuitem"], [role="option"], [tabindex]):focus-visible {
+  outline: 1px solid var(--accent-violet);
+  outline-offset: 0;
+  box-shadow: var(--focus-ring);
+}
+
+.zero a {
+  color: var(--text-secondary);
+  text-decoration: none;
+  transition: color 150ms ease-out;
+}
+.zero a:hover {
+  color: var(--text-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zero *,
+  .zero *::before,
+  .zero *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}
+}

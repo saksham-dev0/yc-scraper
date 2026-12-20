@@ -1,668 +1,220 @@
-"use client";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { ArrowUp, LayoutDashboard, Palette } from "lucide-react";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Buildings,
-  ChevronDown,
-  CircleAlert,
-  Download,
-  Gauge,
-  Mail,
-  Play,
-  RotateCcw,
-  Square,
-  Target,
-} from "@keyline-icons/react";
-
-import { PieChart } from "@/components/panelo-ui/blocks/charts/pie-chart";
-import { RecordsTable, type View } from "@/components/panelo-ui/blocks/tables/two";
-import { cn } from "@/components/panelo-ui/lib/utils";
+import { ZeroRoot } from "@/components/zero";
 
 import {
-  companyColumns,
-  statusOf,
-  toRecord,
-  type CompanyRecord,
-  type Row,
-} from "./components/company-columns";
-import { Button, Field, MultiSelect, SearchField, ThemeToggle, TriState, field } from "./components/controls";
-import { EmptyChart, SplitBar, StatCard, TickMeter, panel } from "./components/stats";
+  AppWindow,
+  ComposerShot,
+  FeatureListShot,
+  FeaturePaletteShot,
+  FeatureSummaryShot,
+  PixelMark,
+  SearchShot,
+} from "./landing/mocks";
+import { LandingNav } from "./landing/nav";
+import { DITHER } from "./landing/texture";
 
-const FALLBACK_INDUSTRIES = [
-  "B2B",
-  "Consumer",
-  "Healthcare",
-  "Fintech",
-  "Industrials",
-  "Real Estate and Construction",
-  "Education",
-  "Government",
-];
+/* ---------------------------------------------------------------------------
+   Landing page in the Zero style. Layout, sizes, gaps and colours are
+   measured from the reference capture (CSS px at a 1429px-wide viewport);
+   the words and the product are YC Scraper's own. The dashboard keeps its
+   own theme.
+--------------------------------------------------------------------------- */
 
-const FALLBACK_BATCHES = [
-  "Winter 2026",
-  "Fall 2025",
-  "Summer 2025",
-  "Spring 2025",
-  "Winter 2025",
-  "Summer 2024",
-  "Winter 2024",
-];
+const PRODUCT = "YC Scraper";
 
-const FALLBACK_REGIONS = ["United States of America", "Remote", "Europe"];
-const FALLBACK_TAGS = ["SaaS", "B2B", "Artificial Intelligence", "AI", "Fintech"];
-
-type Filters = {
-  query: string;
-  batch: string[];
-  industry: string[];
-  regions: string[];
-  tags: string[];
-  isHiring: boolean | undefined;
-  top_company: boolean | undefined;
-  nonprofit: boolean | undefined;
-};
-
-const EMPTY: Filters = {
-  query: "",
-  batch: [],
-  industry: [],
-  regions: [],
-  tags: [],
-  isHiring: undefined,
-  top_company: undefined,
-  nonprofit: undefined,
-};
-
-type FacetMap = {
-  batch: string[];
-  industry: string[];
-  regions: string[];
-  tags: string[];
-};
-
-function toCsv(rows: Row[]): string {
-  const headers = [
-    "name",
-    "email",
-    "email_source",
-    "all_emails",
-    "website",
-    "batch",
-    "industry",
-    "location",
-    "is_hiring",
-    "tags",
-    "one_liner",
-    "yc_url",
-    "error",
-  ];
-  const esc = (v: string | null | undefined) => {
-    const s = (v ?? "").toString();
-    if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
-    return s;
-  };
-  const lines = [headers.join(",")];
-  for (const r of rows) {
-    lines.push(
-      [
-        esc(r.company.name),
-        esc(r.email),
-        esc(r.source),
-        esc(r.allEmails.join("; ")),
-        esc(r.company.website),
-        esc(r.company.batch),
-        esc(r.company.industry),
-        esc(r.company.location),
-        esc(r.company.isHiring ? "yes" : "no"),
-        esc(r.company.tags.join("; ")),
-        esc(r.company.one_liner),
-        esc(`https://www.ycombinator.com/companies/${r.company.slug}`),
-        esc(r.error),
-      ].join(",")
-    );
-  }
-  return lines.join("\n");
-}
-
-function downloadCsv(content: string, suffix: string) {
-  const blob = new Blob([content], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `yc-scrape-${suffix}-${new Date().toISOString().replace(/[:.]/g, "-")}.csv`;
-  a.click();
-  // Revoking at once can cancel the download in some browsers.
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-/** Which kind of page an email turned up on, from its source URL. */
-function sourceKind(src: string | null): string {
-  if (!src) return "Unknown";
-  let path = "";
-  try {
-    path = new URL(src).pathname.toLowerCase();
-  } catch {
-    return "Other pages";
-  }
-  if (path === "/" || path === "") return "Homepage";
-  if (/contact|reach|support|help/.test(path)) return "Contact page";
-  if (/about|team|company|people|careers|jobs/.test(path)) return "About & team";
-  if (/privacy|terms|legal|imprint|security/.test(path)) return "Legal pages";
-  return "Other pages";
-}
-
-/** Counts by key, biggest first, the tail folded into "Other". */
-function tally<T>(items: T[], key: (t: T) => string | null, top = 5) {
-  const m = new Map<string, number>();
-  for (const it of items) {
-    const k = key(it);
-    if (k) m.set(k, (m.get(k) ?? 0) + 1);
-  }
-  const sorted = [...m.entries()].sort((a, b) => b[1] - a[1]);
-  const head = sorted.slice(0, top).map(([label, value]) => ({ label, value }));
-  const rest = sorted.slice(top).reduce((n, [, v]) => n + v, 0);
-  return rest ? [...head, { label: "Other", value: rest }] : head;
-}
-
-const VIEWS: View[] = [
-  { id: "all", label: "All companies" },
-  { id: "found", label: "With email", filters: { status: ["found"] } },
-  { id: "hiring", label: "Hiring", filters: { hiring: ["yes"] } },
-  { id: "failed", label: "Needs attention", filters: { status: ["none", "error"] } },
-];
-
-const nf = new Intl.NumberFormat("en-US");
-const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
-
-export default function Page() {
-  const [filters, setFilters] = useState<Filters>(EMPTY);
-  const [rows, setRows] = useState<Row[]>([]);
-  const [total, setTotal] = useState<number | null>(null);
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const [running, setRunning] = useState(false);
-  const [max, setMax] = useState(100);
-  const [concurrency, setConcurrency] = useState(5);
-  const [error, setError] = useState<string | null>(null);
-  const [counting, setCounting] = useState(false);
-  const [showAdvanced, setShowAdvanced] = useState(false);
-  const [selected, setSelected] = useState<string[]>([]);
-  const [facets, setFacets] = useState<FacetMap>({
-    batch: FALLBACK_BATCHES,
-    industry: FALLBACK_INDUSTRIES,
-    regions: FALLBACK_REGIONS,
-    tags: FALLBACK_TAGS,
-  });
-  const abortRef = useRef<AbortController | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/facets")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: FacetMap | null) => {
-        if (!cancelled && data) setFacets(data);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const records = useMemo(() => rows.map(toRecord), [rows]);
-  const columns = useMemo(() => companyColumns(records), [records]);
-
-  const update = <K extends keyof Filters>(k: K, v: Filters[K]) =>
-    setFilters((f) => ({ ...f, [k]: v }));
-
-  const activeFilterCount =
-    filters.batch.length +
-    filters.industry.length +
-    filters.regions.length +
-    filters.tags.length +
-    (filters.isHiring !== undefined ? 1 : 0) +
-    (filters.top_company !== undefined ? 1 : 0) +
-    (filters.nonprofit !== undefined ? 1 : 0) +
-    (filters.query ? 1 : 0);
-
-  async function doCount() {
-    setCounting(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/count", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ filters }),
-      });
-      const data = (await res.json()) as { total: number };
-      setTotal(data.total);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setCounting(false);
-    }
-  }
-
-  async function doScrape() {
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setRunning(true);
-    setRows([]);
-    setSelected([]);
-    setProgress(null);
-    setError(null);
-
-    const pending: Row[] = [];
-    let flushQueued = false;
-    let doneCount = 0;
-    const flush = () => {
-      flushQueued = false;
-      if (!pending.length && doneCount === 0) return;
-      const batch = pending.splice(0, pending.length);
-      const delta = doneCount;
-      doneCount = 0;
-      if (batch.length) setRows((rs) => rs.concat(batch));
-      if (delta) {
-        setProgress((p) =>
-          p ? { done: p.done + delta, total: p.total } : { done: delta, total: 0 }
-        );
-      }
-    };
-    const queueFlush = () => {
-      if (flushQueued) return;
-      flushQueued = true;
-      if (typeof requestAnimationFrame !== "undefined") requestAnimationFrame(flush);
-      else setTimeout(flush, 60);
-    };
-
-    try {
-      const res = await fetch("/api/scrape", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ filters, max, concurrency }),
-        signal: controller.signal,
-      });
-      if (!res.body) throw new Error("no stream");
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buf = "";
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += decoder.decode(value, { stream: true });
-        const lines = buf.split("\n");
-        buf = lines.pop() ?? "";
-        for (const line of lines) {
-          if (!line.trim()) continue;
-          let msg: unknown;
-          try {
-            msg = JSON.parse(line);
-          } catch {
-            continue;
-          }
-          const m = msg as
-            | { type: "start"; total: number }
-            | { type: "ping" }
-            | Row
-            | { type: "done" }
-            | { type: "error"; message: string };
-          if (m.type === "start") setProgress({ done: 0, total: m.total });
-          else if (m.type === "ping") continue;
-          else if (m.type === "row") {
-            pending.push(m);
-            doneCount++;
-            queueFlush();
-          } else if (m.type === "error") setError(m.message);
-        }
-      }
-    } catch (e) {
-      if (!controller.signal.aborted) setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      flush();
-      setRunning(false);
-      abortRef.current = null;
-    }
-  }
-
-  const stop = () => abortRef.current?.abort();
-
-  // Figures for the stat strip and charts.
-  const withEmail = rows.filter((r) => r.email).length;
-  const failed = rows.filter((r) => statusOf(r) === "error").length;
-  const noEmail = rows.length - withEmail - failed;
-  const done = progress?.done ?? 0;
-  const planned = progress?.total ?? 0;
-  const sources = useMemo(
-    () => tally(rows.filter((r) => r.email), (r) => sourceKind(r.source), 4),
-    [rows]
-  );
-  const industries = useMemo(() => tally(rows, (r) => r.company.industry, 4), [rows]);
-  const batches = useMemo(() => {
-    const m = new Map<string, { total: number; found: number }>();
-    for (const r of rows) {
-      const b = r.company.batch ?? "Unknown";
-      const e = m.get(b) ?? { total: 0, found: 0 };
-      e.total++;
-      if (r.email) e.found++;
-      m.set(b, e);
-    }
-    return [...m.entries()].sort((a, b) => b[1].total - a[1].total).slice(0, 6);
-  }, [rows]);
-
-  const selectedRows = useMemo(() => {
-    const ids = new Set(selected);
-    return rows.filter((r) => ids.has(String(r.company.id)));
-  }, [rows, selected]);
-
-  const status = running
-    ? { label: planned ? `Scraping ${done}/${planned}` : "Starting…", tone: "violet" }
-    : rows.length
-      ? { label: `Done · ${nf.format(rows.length)} scraped`, tone: "green" }
-      : { label: "Idle", tone: "neutral" };
-
+/** Eyebrow + two-tone 60px heading used by each section. */
+function SectionHeading({ eyebrow, first, second }: { eyebrow: string; first: string; second: string }) {
   return (
-    <div className="min-h-screen bg-background font-sans text-foreground">
-      <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-4 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
-        {/* ------------------------------ Top bar ------------------------------ */}
-        <header className="flex flex-wrap items-center gap-3 pb-1">
-          <span
-            aria-hidden
-            className="grid size-9 place-items-center rounded-[10px] bg-tone-orange-solid text-[17px] font-bold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_1px_2px_rgb(0_0_0/0.12)]"
-          >
-            Y
-          </span>
-          <div className="min-w-0">
-            <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.015em]">YC Company Scraper</h1>
-            <p className="text-[13px] leading-4 text-foreground/55">
-              Filter YC companies, find emails on their sites, export CSV.
+    <div className="text-center">
+      <p className="m-0 text-[20px] leading-[28px] font-light text-[#6F6F6F]">{eyebrow}</p>
+      <h2 className="m-0 mt-[30px] text-[44px] leading-[1] font-medium tracking-[-0.01em] text-white sm:text-[60px] sm:leading-[60px]">
+        {first}
+        <br />
+        <span className="text-[#6F6F6F]">{second}</span>
+      </h2>
+    </div>
+  );
+}
+
+const FEATURES: { title: string; body: string; shot: ReactNode }[] = [
+  {
+    title: "Lightning-Fast Filtering",
+    body: "Filter the whole directory at the speed of thought. Batch, industry, region, tags and hiring, with a live count before you scrape.",
+    shot: <FeatureListShot />,
+  },
+  {
+    title: "Live Scrape Results",
+    body: "Every company lands in the table the moment its site is read, with the address it found and the page it came from.",
+    shot: <FeatureSummaryShot />,
+  },
+  {
+    title: "Smart Search",
+    body: "Your list, your rules. Saved views for companies with an email, hiring companies and sites to retry, then export what you see.",
+    shot: <FeaturePaletteShot />,
+  },
+];
+
+const FOOTER: { title: string; links: [string, string][] }[] = [
+  { title: "Resources", links: [["Design system", "/design-system"], ["Search", "#search"]] },
+  { title: "Product", links: [["Dashboard", "/dashboard"], ["Features", "#features"], ["How it works", "#how"]] },
+  { title: "Project", links: [["Get started", "/dashboard"], ["Export CSV", "#how"], ["Back to top", "#top"]] },
+];
+
+/** The CTA card's background: violet→pink→amber ramp with a dark glow rising behind the heading. */
+const CTA_BG = [
+  "radial-gradient(ellipse 46% 230px at 50% 480px, #1A1A1A 45%, rgba(26,26,26,0) 100%)",
+  "linear-gradient(180deg, #6A4BB6 0px, #8362D1 40px, #9B79C2 100px, #B189A3 160px, #C1928B 200px, #D39A61 260px, #C99247 300px, #A77A39 340px, #735931 380px, #443928 420px, #262421 460px, #1A1A1A 520px)",
+].join(", ");
+
+export default function Landing() {
+  return (
+    <ZeroRoot className="w-full overflow-x-clip bg-[#0F0F0F] text-white">
+      <div id="top" className="relative">
+        {/* dither texture: across the hero, fading out by ~380px, and down the gutters beside the app frame */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-0 h-[1335px]"
+          style={{
+            backgroundImage: DITHER,
+            maskImage:
+              "linear-gradient(to bottom, black 0px, rgba(0,0,0,.55) 200px, transparent 380px), linear-gradient(to right, transparent 8px, black 75px, transparent 75px, transparent calc(100% - 75px), black calc(100% - 75px), transparent calc(100% - 8px))",
+            WebkitMaskImage:
+              "linear-gradient(to bottom, black 0px, rgba(0,0,0,.55) 200px, transparent 380px), linear-gradient(to right, transparent 8px, black 75px, transparent 75px, transparent calc(100% - 75px), black calc(100% - 75px), transparent calc(100% - 8px))",
+          }}
+        />
+
+        <div className="relative">
+          <LandingNav />
+
+          {/* ------------------------------ Hero ------------------------------ */}
+          <section className="px-4 pt-[43px] text-center">
+            <h1 className="m-0 text-[40px] leading-[1.05] font-medium tracking-[-0.01em] text-white sm:text-[60px] sm:leading-[60px]">
+              YC Founder Emails,
+              <br />
+              Found While You Wait
+            </h1>
+            <p className="m-0 mt-[13px] text-[18px] leading-[27px] text-[#B7B7B7]">
+              {PRODUCT} is a scraper for the YC directory that finds contact emails, so you don’t have to.
             </p>
-          </div>
-          <div className="ms-auto flex items-center gap-2">
-            <span
-              aria-live="polite"
-              className="inline-flex h-8 items-center gap-2 rounded-full px-3 text-[12.5px] font-medium text-foreground/75 ring-1 ring-inset ring-foreground/[0.08]"
-            >
-              <span
-                aria-hidden
-                className={cn("size-[7px] rounded-full", running && "animate-pulse")}
-                style={{
-                  background:
-                    status.tone === "neutral"
-                      ? "color-mix(in oklch, var(--foreground) 35%, transparent)"
-                      : `var(--tone-${status.tone}-solid)`,
-                }}
-              />
-              <span className="tabular-nums">{status.label}</span>
-            </span>
-            <ThemeToggle />
-          </div>
-        </header>
-
-        {/* ------------------------------ Filters ------------------------------ */}
-        <section className={cn(panel, "p-4 sm:p-5")} aria-labelledby="filters-title">
-          <div className="mb-4 flex items-center gap-2">
-            <h2 id="filters-title" className="text-base leading-6 font-medium tracking-tight">
-              Find companies
-            </h2>
-            {activeFilterCount > 0 ? (
-              <>
-                <span className="grid h-[20px] min-w-[20px] place-items-center rounded-[5px] bg-tone-blue-bg px-1.5 text-[12px] font-semibold text-tone-blue-fg tabular-nums">
-                  {activeFilterCount}
-                </span>
-                <Button
-                  variant="ghost"
-                  className="ms-auto h-7 gap-1.5 px-2 text-[12.5px]"
-                  onClick={() => {
-                    setFilters(EMPTY);
-                    setTotal(null);
-                  }}
-                >
-                  <RotateCcw className="size-3.5" aria-hidden />
-                  Clear all
-                </Button>
-              </>
-            ) : null}
-          </div>
-
-          <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Field label="Keyword" className="sm:col-span-2">
-              <SearchField
-                value={filters.query}
-                onChange={(v) => update("query", v)}
-                onEnter={doCount}
-                placeholder="Search name, description…"
-              />
-            </Field>
-            <MultiSelect label="Batch" options={facets.batch} value={filters.batch} onChange={(v) => update("batch", v)} searchable />
-            <MultiSelect label="Industry" options={facets.industry} value={filters.industry} onChange={(v) => update("industry", v)} />
-            <MultiSelect label="Region" options={facets.regions} value={filters.regions} onChange={(v) => update("regions", v)} searchable />
-            <MultiSelect label="Tags" options={facets.tags} value={filters.tags} onChange={(v) => update("tags", v)} searchable />
-            <TriState label="Hiring" value={filters.isHiring} onChange={(v) => update("isHiring", v)} />
-            <TriState label="Top company" value={filters.top_company} onChange={(v) => update("top_company", v)} />
-          </div>
-
-          <div
-            inert={!showAdvanced}
-            className={cn(
-              "grid transition-[grid-template-rows,opacity] duration-250 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
-              showAdvanced ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
-            )}
-          >
-            <div className="min-h-0 overflow-hidden">
-              <div className="mt-4 grid grid-cols-1 gap-4 border-t border-dashed border-border pt-4 sm:grid-cols-2 lg:grid-cols-4">
-                <TriState label="Nonprofit" value={filters.nonprofit} onChange={(v) => update("nonprofit", v)} />
-                <Field label="Max companies" hint={<span className="text-[11.5px] text-foreground/40">1–500</span>}>
-                  <input
-                    type="number"
-                    min={1}
-                    max={500}
-                    value={max}
-                    onChange={(e) => setMax(Number(e.target.value))}
-                    className={cn(field, "tabular-nums")}
-                  />
-                </Field>
-                <Field label="Concurrency" hint={<span className="text-[11.5px] text-foreground/40">1–5</span>}>
-                  <input
-                    type="number"
-                    min={1}
-                    max={5}
-                    value={concurrency}
-                    onChange={(e) => setConcurrency(Math.min(5, Math.max(1, Number(e.target.value))))}
-                    className={cn(field, "tabular-nums")}
-                  />
-                </Field>
-              </div>
+            <p className="m-0 mt-[18px] text-[12px] leading-[16px] text-[#757575]">No sign-up required.</p>
+            <div className="mt-[16px] inline-flex h-[29px] items-center gap-[8px] rounded-full border border-[#232324] bg-[#1E1E1E] px-[18px] text-[14.5px] text-[#E5E5E5]">
+              Built on the public <span className="text-white">YC directory</span>
             </div>
-          </div>
+          </section>
 
-          <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-border pt-4">
-            <Button
-              variant="ghost"
-              aria-expanded={showAdvanced}
-              onClick={() => setShowAdvanced((s) => !s)}
-              className="gap-1.5 px-2.5"
-            >
-              <ChevronDown
-                className={cn("size-4 transition-transform duration-200", !showAdvanced && "-rotate-90")}
-                aria-hidden
-              />
-              Advanced
-              <span className="text-foreground/40 tabular-nums">
-                · max {max}, ×{concurrency}
-              </span>
-            </Button>
-            <div className="ms-auto flex flex-wrap items-center gap-2">
-              {total !== null ? (
-                <span className="me-1 text-[13px] text-foreground/60">
-                  <span className="font-semibold text-foreground tabular-nums">{nf.format(total)}</span> matching
-                </span>
-              ) : null}
-              <Button onClick={doCount} disabled={counting || running}>
-                <Target className="size-4" aria-hidden />
-                {counting ? "Counting…" : "Preview count"}
-              </Button>
-              {running ? (
-                <Button onClick={stop} className="text-destructive ring-destructive/30 hover:bg-destructive/[0.06] hover:text-destructive">
-                  <Square className="size-3.5" aria-hidden />
-                  Stop
-                </Button>
-              ) : (
-                <Button variant="primary" onClick={doScrape}>
-                  <Play className="size-4" aria-hidden />
-                  Start scrape
-                </Button>
-              )}
-            </div>
+          <div className="mt-[56px]">
+            <AppWindow />
           </div>
+        </div>
+      </div>
 
-          {error ? (
-            <div
-              role="alert"
-              className="mt-3 flex items-start gap-2 rounded-lg bg-destructive/[0.07] px-3 py-2.5 text-[13px] text-destructive ring-1 ring-inset ring-destructive/20"
-            >
-              <CircleAlert className="mt-px size-4 shrink-0" aria-hidden />
-              <span className="min-w-0 break-words">{error}</span>
-            </div>
-          ) : null}
+      <main>
+        {/* ------------------------------ Speed ------------------------------ */}
+        <section id="how" className="scroll-mt-8 px-4 pt-[223px]">
+          <SectionHeading eyebrow="Designed for people who value their time" first="Speed Is Everything" second="Emails in seconds" />
+          <div className="mt-[41px]">
+            <ComposerShot />
+          </div>
         </section>
 
-        {/* ------------------------------ Stats ------------------------------ */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard
-            icon={Buildings}
-            tone="blue"
-            label="Matching companies"
-            value={total !== null ? nf.format(total) : "—"}
-            caption={total !== null ? `Scraping up to ${nf.format(Math.min(max, total))} of them` : "Run Preview count to see how many match"}
-          />
-          <StatCard
-            icon={Gauge}
-            tone="violet"
-            label="Scraped"
-            value={
-              <>
-                {nf.format(done)}
-                <span className="text-[17px] font-medium text-foreground/35"> / {planned ? nf.format(planned) : "—"}</span>
-              </>
-            }
-            caption={running ? `${pct(done, planned)}% · ${concurrency} at a time` : rows.length ? "Run finished" : "Not started"}
-          >
-            <TickMeter value={done} total={planned} running={running} />
-          </StatCard>
-          <StatCard
-            icon={Mail}
-            tone="green"
-            label="Emails found"
-            value={nf.format(withEmail)}
-            caption={rows.length ? `${pct(withEmail, rows.length)}% hit rate · ${nf.format(noEmail)} without` : "Hit rate shows as rows arrive"}
-          >
-            <SplitBar
-              parts={[
-                { label: "found", value: withEmail, color: "var(--tone-green-solid)" },
-                { label: "none", value: noEmail, color: "color-mix(in oklch, var(--foreground) 14%, transparent)" },
-                { label: "failed", value: failed, color: "var(--tone-orange-solid)" },
-              ]}
-            />
-          </StatCard>
-          <StatCard
-            icon={CircleAlert}
-            tone="orange"
-            label="Failed"
-            value={nf.format(failed)}
-            caption={failed ? "Timeouts, missing or unreachable sites" : "No failures"}
-          />
-        </div>
+        {/* ------------------------------ Features ------------------------------ */}
+        <section id="features" className="mx-auto grid max-w-[1250px] scroll-mt-8 gap-[49px] px-4 pt-[220px] md:grid-cols-3 md:px-0">
+          {FEATURES.map((f) => (
+            <article key={f.title}>
+              <div className="relative h-[384px] overflow-hidden rounded-[16px] bg-[#262626]">{f.shot}</div>
+              <h3 className="m-0 mt-[24px] text-[18px] leading-[26px] font-normal text-white">{f.title}</h3>
+              <p className="m-0 mt-[10px] max-w-[360px] text-[14px] leading-[20px] text-[#979797]">{f.body}</p>
+            </article>
+          ))}
+        </section>
 
-        {/* ------------------------------ Charts ------------------------------ */}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <div className={cn(panel, "p-5")}>
-            {sources.length ? (
-              <PieChart title="Where emails were found" data={sources} />
-            ) : (
-              <EmptyChart title="Where emails were found">Pages that gave up an email will show here.</EmptyChart>
-            )}
+        {/* ------------------------------ Search ------------------------------ */}
+        <section id="search" className="scroll-mt-8 px-4 pt-[213px]">
+          <SectionHeading eyebrow="Every company you’ve scraped, one search away" first="Find Anyone" second="Get their email" />
+          <div className="mt-[16px]">
+            <SearchShot />
           </div>
-          <div className={cn(panel, "p-5")}>
-            {industries.length ? (
-              <PieChart title="Industries scraped" data={industries} />
-            ) : (
-              <EmptyChart title="Industries scraped">The mix of industries in this run.</EmptyChart>
-            )}
-          </div>
-          <section className={cn(panel, "flex flex-col gap-5 p-5")} aria-labelledby="batches-title">
-            <h2 id="batches-title" className="text-base leading-6 font-medium tracking-tight">
-              Hit rate by batch
-            </h2>
-            {batches.length ? (
-              <ul className="flex flex-col gap-3.5">
-                {batches.map(([b, v]) => (
-                  <li key={b} className="flex flex-col gap-1.5">
-                    <div className="flex items-baseline justify-between gap-3 text-[13px]">
-                      <span className="truncate text-foreground/85">{b}</span>
-                      <span className="shrink-0 font-mono text-[12px] text-foreground/55 tabular-nums">
-                        {v.found}/{v.total} · <span className="font-medium text-foreground">{pct(v.found, v.total)}%</span>
-                      </span>
-                    </div>
-                    <SplitBar
-                      parts={[
-                        { label: "found", value: v.found, color: "var(--tone-green-solid)" },
-                        { label: "rest", value: v.total - v.found, color: "color-mix(in oklch, var(--foreground) 10%, transparent)" },
-                      ]}
-                    />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="flex flex-1 items-center justify-center py-8 text-center text-[13px] text-foreground/50">
-                Each batch’s share of companies with an email.
+        </section>
+
+        {/* ------------------------------ CTA + footer card ------------------------------ */}
+        <section className="px-[24px] pt-[495px] pb-[16px]">
+          <div className="flex min-h-[1362px] flex-col rounded-[12px] px-6" style={{ backgroundImage: CTA_BG, backgroundColor: "#1A1A1A" }}>
+            <div className="pt-[353px] text-center">
+              <h2
+                className="m-0 bg-clip-text text-[48px] leading-[1.1] font-bold tracking-[-0.02em] text-transparent sm:text-[86px] sm:leading-[100px]"
+                style={{ backgroundImage: "linear-gradient(to bottom, #85878D 0%, #85878D 50%, #6B6D71 58%, #1F1F1F 100%)" }}
+              >
+                Turn the YC Directory into
+                <br />
+                Your Outreach List
+              </h2>
+              <p className="m-0 mt-[16px] text-[20px] leading-[28px] text-white">
+                Get started and see how {PRODUCT} finds founder emails in a fraction of the time.
               </p>
-            )}
-          </section>
-        </div>
+              <Link
+                href="/dashboard"
+                className="mt-[15px] inline-flex h-[32px] items-center rounded-[8px] bg-white px-[18px] text-[14px] font-medium text-[#0A0A0A] hover:text-[#0A0A0A] hover:brightness-90"
+              >
+                Get Started
+              </Link>
+            </div>
 
-        {/* ------------------------------ Results ------------------------------ */}
-        <div className={cn(panel, "overflow-hidden")}>
-          <RecordsTable<CompanyRecord>
-            title="Scraped companies"
-            rows={records}
-            columns={columns}
-            views={VIEWS}
-            pageSize={20}
-            pageSizes={[20, 50, 100]}
-            hideHeading
-            exportName="yc-companies"
-            onSelectionChange={setSelected}
-            emptyState={
-              <span className="flex flex-col items-center gap-1">
-                <span className="font-medium text-foreground/70">No results yet</span>
-                <span>Pick filters above and start a scrape.</span>
-              </span>
-            }
-            actions={
-              <div className="flex items-center gap-1.5">
-                {selected.length ? (
-                  <Button
-                    className="h-8 px-3 text-[13px]"
-                    disabled={!selectedRows.length}
-                    onClick={() => downloadCsv(toCsv(selectedRows), "selected")}
-                  >
-                    <Download className="size-4" aria-hidden />
-                    Selected ({selectedRows.length})
-                  </Button>
-                ) : null}
-                <Button
-                  variant="primary"
-                  className="h-8 px-3 text-[13px]"
-                  disabled={!rows.length}
-                  onClick={() => downloadCsv(toCsv(rows), "all")}
-                >
-                  <Download className="size-4" aria-hidden />
-                  Download CSV ({nf.format(rows.length)})
-                </Button>
+            <footer className="mx-auto mt-auto w-full max-w-[900px] pb-[46px]">
+              <div className="flex flex-wrap justify-between gap-10">
+                <div>
+                  <span className="text-white">
+                    <PixelMark size={24} />
+                  </span>
+                  <div className="mt-[16px] flex gap-[10px]">
+                    {[
+                      { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+                      { label: "Design system", href: "/design-system", icon: Palette },
+                      { label: "Back to top", href: "#top", icon: ArrowUp },
+                    ].map(({ label, href, icon: I }) => (
+                      <Link key={label} href={href} aria-label={label} className="grid size-[26px] place-items-center rounded-full bg-[#2A2A2A] text-white hover:text-white">
+                        <I className="size-[13px]" aria-hidden />
+                      </Link>
+                    ))}
+                  </div>
+                  <p className="m-0 mt-[14px] text-[14px] text-[#E5E5E5]">Not affiliated with Y Combinator</p>
+                </div>
+                <div className="flex gap-[54px] sm:gap-[60px]">
+                  {FOOTER.map((c) => (
+                    <nav key={c.title} aria-label={c.title} className="flex flex-col gap-[12px]">
+                      <span className="text-[13px] text-[#8A8A8A]">{c.title}</span>
+                      {c.links.map(([label, href]) => (
+                        <Link key={label} href={href} className="text-[14px] text-white hover:text-[#A1A1A1]">
+                          {label}
+                        </Link>
+                      ))}
+                    </nav>
+                  ))}
+                </div>
               </div>
-            }
-          />
-        </div>
+              <div className="mt-[40px] h-px bg-[#3A3A3A]" />
+              <div className="mt-[44px] flex flex-wrap items-center justify-between gap-4 text-[13px]">
+                <span className="text-white">© 2026 {PRODUCT}. Use found emails responsibly.</span>
+                <nav aria-label="More" className="flex items-center text-[#A1A1A1]">
+                  <Link href="/dashboard" className="px-[14px] hover:text-white">
+                    Dashboard
+                  </Link>
+                  <span className="h-[22px] w-px bg-[#3A3A3A]" />
+                  <Link href="/design-system" className="px-[14px] hover:text-white">
+                    Design System
+                  </Link>
+                  <span className="h-[22px] w-px bg-[#3A3A3A]" />
+                  <Link href="#top" className="pl-[14px] hover:text-white">
+                    Back to Top
+                  </Link>
+                </nav>
+              </div>
+            </footer>
+          </div>
+        </section>
       </main>
-    </div>
+    </ZeroRoot>
   );
 }
