@@ -1,37 +1,32 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Buildings,
+  ChevronDown,
+  CircleAlert,
+  Download,
+  Gauge,
+  Mail,
+  Play,
+  RotateCcw,
+  Square,
+  Target,
+} from "@keyline-icons/react";
 
-function safeHost(u: string | null | undefined): string {
-  if (!u) return "";
-  try {
-    const full = /^https?:\/\//i.test(u) ? u : `http://${u}`;
-    return new URL(full).hostname;
-  } catch {
-    return u;
-  }
-}
+import { PieChart } from "@/components/panelo-ui/blocks/charts/pie-chart";
+import { RecordsTable, type View } from "@/components/panelo-ui/blocks/tables/two";
+import { cn } from "@/components/panelo-ui/lib/utils";
 
-type Row = {
-  type: "row";
-  i: number;
-  company: {
-    id: number;
-    name: string;
-    slug: string;
-    website: string | null;
-    batch: string | null;
-    industry: string | null;
-    location: string | null;
-    one_liner: string | null;
-    isHiring: boolean;
-    tags: string[];
-  };
-  email: string | null;
-  source: string | null;
-  allEmails: string[];
-  error: string | null;
-};
+import {
+  companyColumns,
+  statusOf,
+  toRecord,
+  type CompanyRecord,
+  type Row,
+} from "./components/company-columns";
+import { Button, Field, MultiSelect, SearchField, ThemeToggle, TriState, field } from "./components/controls";
+import { EmptyChart, SplitBar, StatCard, TickMeter, panel } from "./components/stats";
 
 const FALLBACK_INDUSTRIES = [
   "B2B",
@@ -79,6 +74,13 @@ const EMPTY: Filters = {
   nonprofit: undefined,
 };
 
+type FacetMap = {
+  batch: string[];
+  industry: string[];
+  regions: string[];
+  tags: string[];
+};
+
 function toCsv(rows: Row[]): string {
   const headers = [
     "name",
@@ -123,193 +125,55 @@ function toCsv(rows: Row[]): string {
   return lines.join("\n");
 }
 
-function MultiSelect({
-  label,
-  options,
-  value,
-  onChange,
-  placeholder = "Any",
-  searchable = false,
-}: {
-  label: string;
-  options: string[];
-  value: string[];
-  onChange: (v: string[]) => void;
-  placeholder?: string;
-  searchable?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const [q, setQ] = useState("");
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
-  const toggle = (v: string) =>
-    onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
-
-  const filtered = q
-    ? options.filter((o) => o.toLowerCase().includes(q.toLowerCase()))
-    : options;
-
-  const summary =
-    value.length === 0
-      ? placeholder
-      : value.length === 1
-        ? value[0]
-        : `${value.length} selected`;
-
-  return (
-    <div className="flex flex-col gap-1" ref={ref}>
-      <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
-        {label}
-      </label>
-      <div className="relative">
-        <button
-          type="button"
-          onClick={() => setOpen((o) => !o)}
-          className="flex w-full items-center justify-between rounded-md border border-zinc-300 bg-white px-3 py-2 text-left text-sm hover:border-zinc-400 focus:border-black focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-zinc-500 dark:focus:border-white"
-        >
-          <span
-            className={
-              value.length === 0
-                ? "text-zinc-400 dark:text-zinc-500"
-                : "text-zinc-900 dark:text-zinc-100"
-            }
-          >
-            {summary}
-          </span>
-          <svg
-            className="h-4 w-4 text-zinc-500"
-            viewBox="0 0 20 20"
-            fill="currentColor"
-          >
-            <path
-              fillRule="evenodd"
-              d="M5.23 7.21a.75.75 0 011.06.02L10 11.06l3.71-3.83a.75.75 0 111.08 1.04l-4.24 4.38a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z"
-              clipRule="evenodd"
-            />
-          </svg>
-        </button>
-        {open && (
-          <div className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-md border border-zinc-200 bg-white shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
-            {searchable && (
-              <div className="sticky top-0 border-b border-zinc-200 bg-white p-1.5 dark:border-zinc-700 dark:bg-zinc-900">
-                <input
-                  autoFocus
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                  placeholder="Search..."
-                  className="w-full rounded border border-zinc-200 bg-white px-2 py-1 text-sm outline-none focus:border-black dark:border-zinc-700 dark:bg-zinc-950 dark:focus:border-white"
-                />
-              </div>
-            )}
-            {value.length > 0 && (
-              <button
-                type="button"
-                onClick={() => onChange([])}
-                className="block w-full border-b border-zinc-100 px-3 py-1.5 text-left text-xs text-zinc-500 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-800"
-              >
-                Clear selection
-              </button>
-            )}
-            {filtered.length === 0 ? (
-              <div className="px-3 py-2 text-sm text-zinc-500">No matches</div>
-            ) : (
-              filtered.map((o) => {
-                const on = value.includes(o);
-                return (
-                  <label
-                    key={o}
-                    className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={on}
-                      onChange={() => toggle(o)}
-                      className="h-4 w-4 rounded border-zinc-300"
-                    />
-                    <span>{o}</span>
-                  </label>
-                );
-              })
-            )}
-          </div>
-        )}
-      </div>
-      {value.length > 0 && (
-        <div className="flex flex-wrap gap-1 pt-1">
-          {value.map((v) => (
-            <span
-              key={v}
-              className="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
-            >
-              {v}
-              <button
-                type="button"
-                onClick={() => toggle(v)}
-                className="text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
-                aria-label={`Remove ${v}`}
-              >
-                ×
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+function downloadCsv(content: string, suffix: string) {
+  const blob = new Blob([content], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `yc-scrape-${suffix}-${new Date().toISOString().replace(/[:.]/g, "-")}.csv`;
+  a.click();
+  // Revoking at once can cancel the download in some browsers.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function BoolSelect({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: boolean | undefined;
-  onChange: (v: boolean | undefined) => void;
-}) {
-  return (
-    <div className="flex flex-col gap-1">
-      <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
-        {label}
-      </label>
-      <select
-        value={value === undefined ? "any" : value ? "yes" : "no"}
-        onChange={(e) => {
-          const v = e.target.value;
-          onChange(v === "any" ? undefined : v === "yes");
-        }}
-        className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm hover:border-zinc-400 focus:border-black focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-zinc-500 dark:focus:border-white"
-      >
-        <option value="any">Any</option>
-        <option value="yes">Yes</option>
-        <option value="no">No</option>
-      </select>
-    </div>
-  );
+/** Which kind of page an email turned up on, from its source URL. */
+function sourceKind(src: string | null): string {
+  if (!src) return "Unknown";
+  let path = "";
+  try {
+    path = new URL(src).pathname.toLowerCase();
+  } catch {
+    return "Other pages";
+  }
+  if (path === "/" || path === "") return "Homepage";
+  if (/contact|reach|support|help/.test(path)) return "Contact page";
+  if (/about|team|company|people|careers|jobs/.test(path)) return "About & team";
+  if (/privacy|terms|legal|imprint|security/.test(path)) return "Legal pages";
+  return "Other pages";
 }
 
-type FacetMap = {
-  batch: string[];
-  industry: string[];
-  regions: string[];
-  tags: string[];
-};
+/** Counts by key, biggest first, the tail folded into "Other". */
+function tally<T>(items: T[], key: (t: T) => string | null, top = 5) {
+  const m = new Map<string, number>();
+  for (const it of items) {
+    const k = key(it);
+    if (k) m.set(k, (m.get(k) ?? 0) + 1);
+  }
+  const sorted = [...m.entries()].sort((a, b) => b[1] - a[1]);
+  const head = sorted.slice(0, top).map(([label, value]) => ({ label, value }));
+  const rest = sorted.slice(top).reduce((n, [, v]) => n + v, 0);
+  return rest ? [...head, { label: "Other", value: rest }] : head;
+}
+
+const VIEWS: View[] = [
+  { id: "all", label: "All companies" },
+  { id: "found", label: "With email", filters: { status: ["found"] } },
+  { id: "hiring", label: "Hiring", filters: { hiring: ["yes"] } },
+  { id: "failed", label: "Needs attention", filters: { status: ["none", "error"] } },
+];
+
+const nf = new Intl.NumberFormat("en-US");
+const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
 
 export default function Page() {
   const [filters, setFilters] = useState<Filters>(EMPTY);
@@ -322,15 +186,14 @@ export default function Page() {
   const [error, setError] = useState<string | null>(null);
   const [counting, setCounting] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
   const [facets, setFacets] = useState<FacetMap>({
     batch: FALLBACK_BATCHES,
     industry: FALLBACK_INDUSTRIES,
     regions: FALLBACK_REGIONS,
     tags: FALLBACK_TAGS,
   });
-  const [resultQuery, setResultQuery] = useState("");
-  const [emailFilter, setEmailFilter] = useState<"all" | "with" | "without">("all");
-  const [hiringFilter, setHiringFilter] = useState<"all" | "yes" | "no">("all");
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -345,35 +208,8 @@ export default function Page() {
     };
   }, []);
 
-  const filteredRows = useMemo(() => {
-    const q = resultQuery.trim().toLowerCase();
-    return rows.filter((r) => {
-      if (emailFilter === "with" && !r.email) return false;
-      if (emailFilter === "without" && r.email) return false;
-      if (hiringFilter === "yes" && !r.company.isHiring) return false;
-      if (hiringFilter === "no" && r.company.isHiring) return false;
-      if (!q) return true;
-      const hay = [
-        r.company.name,
-        r.email ?? "",
-        r.company.website ?? "",
-        r.company.batch ?? "",
-        r.company.industry ?? "",
-        r.company.location ?? "",
-        r.company.one_liner ?? "",
-        r.company.tags.join(" "),
-      ]
-        .join(" ")
-        .toLowerCase();
-      return hay.includes(q);
-    });
-  }, [rows, resultQuery, emailFilter, hiringFilter]);
-
-  const csvAll = useMemo(() => (rows.length ? toCsv(rows) : ""), [rows]);
-  const csvFiltered = useMemo(
-    () => (filteredRows.length ? toCsv(filteredRows) : ""),
-    [filteredRows]
-  );
+  const records = useMemo(() => rows.map(toRecord), [rows]);
+  const columns = useMemo(() => companyColumns(records), [records]);
 
   const update = <K extends keyof Filters>(k: K, v: Filters[K]) =>
     setFilters((f) => ({ ...f, [k]: v }));
@@ -407,8 +243,11 @@ export default function Page() {
   }
 
   async function doScrape() {
+    const controller = new AbortController();
+    abortRef.current = controller;
     setRunning(true);
     setRows([]);
+    setSelected([]);
     setProgress(null);
     setError(null);
 
@@ -431,8 +270,7 @@ export default function Page() {
     const queueFlush = () => {
       if (flushQueued) return;
       flushQueued = true;
-      if (typeof requestAnimationFrame !== "undefined")
-        requestAnimationFrame(flush);
+      if (typeof requestAnimationFrame !== "undefined") requestAnimationFrame(flush);
       else setTimeout(flush, 60);
     };
 
@@ -441,6 +279,7 @@ export default function Page() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ filters, max, concurrency }),
+        signal: controller.signal,
       });
       if (!res.body) throw new Error("no stream");
       const reader = res.body.getReader();
@@ -476,339 +315,354 @@ export default function Page() {
         }
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      if (!controller.signal.aborted) setError(e instanceof Error ? e.message : String(e));
     } finally {
       flush();
       setRunning(false);
+      abortRef.current = null;
     }
   }
 
-  function downloadCsv(content: string, suffix: string) {
-    const blob = new Blob([content], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `yc-scrape-${suffix}-${new Date().toISOString().replace(/[:.]/g, "-")}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
+  const stop = () => abortRef.current?.abort();
 
+  // Figures for the stat strip and charts.
   const withEmail = rows.filter((r) => r.email).length;
-  const filteredWithEmail = filteredRows.filter((r) => r.email).length;
+  const failed = rows.filter((r) => statusOf(r) === "error").length;
+  const noEmail = rows.length - withEmail - failed;
+  const done = progress?.done ?? 0;
+  const planned = progress?.total ?? 0;
+  const sources = useMemo(
+    () => tally(rows.filter((r) => r.email), (r) => sourceKind(r.source), 4),
+    [rows]
+  );
+  const industries = useMemo(() => tally(rows, (r) => r.company.industry, 4), [rows]);
+  const batches = useMemo(() => {
+    const m = new Map<string, { total: number; found: number }>();
+    for (const r of rows) {
+      const b = r.company.batch ?? "Unknown";
+      const e = m.get(b) ?? { total: 0, found: 0 };
+      e.total++;
+      if (r.email) e.found++;
+      m.set(b, e);
+    }
+    return [...m.entries()].sort((a, b) => b[1].total - a[1].total).slice(0, 6);
+  }, [rows]);
+
+  const selectedRows = useMemo(() => {
+    const ids = new Set(selected);
+    return rows.filter((r) => ids.has(String(r.company.id)));
+  }, [rows, selected]);
+
+  const status = running
+    ? { label: planned ? `Scraping ${done}/${planned}` : "Starting…", tone: "violet" }
+    : rows.length
+      ? { label: `Done · ${nf.format(rows.length)} scraped`, tone: "green" }
+      : { label: "Idle", tone: "neutral" };
 
   return (
-    <div className="min-h-screen bg-zinc-50 font-sans text-zinc-900 dark:bg-black dark:text-zinc-100">
-      <div className="mx-auto max-w-7xl px-6 py-8">
-        <header className="mb-6">
-          <h1 className="text-2xl font-semibold tracking-tight">YC Company Scraper</h1>
-          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-            Filter YC companies, find emails on their sites, export CSV.
-          </p>
+    <div className="min-h-screen bg-background font-sans text-foreground">
+      <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-4 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
+        {/* ------------------------------ Top bar ------------------------------ */}
+        <header className="flex flex-wrap items-center gap-3 pb-1">
+          <span
+            aria-hidden
+            className="grid size-9 place-items-center rounded-[10px] bg-tone-orange-solid text-[17px] font-bold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_1px_2px_rgb(0_0_0/0.12)]"
+          >
+            Y
+          </span>
+          <div className="min-w-0">
+            <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.015em]">YC Company Scraper</h1>
+            <p className="text-[13px] leading-4 text-foreground/55">
+              Filter YC companies, find emails on their sites, export CSV.
+            </p>
+          </div>
+          <div className="ms-auto flex items-center gap-2">
+            <span
+              aria-live="polite"
+              className="inline-flex h-8 items-center gap-2 rounded-full px-3 text-[12.5px] font-medium text-foreground/75 ring-1 ring-inset ring-foreground/[0.08]"
+            >
+              <span
+                aria-hidden
+                className={cn("size-[7px] rounded-full", running && "animate-pulse")}
+                style={{
+                  background:
+                    status.tone === "neutral"
+                      ? "color-mix(in oklch, var(--foreground) 35%, transparent)"
+                      : `var(--tone-${status.tone}-solid)`,
+                }}
+              />
+              <span className="tabular-nums">{status.label}</span>
+            </span>
+            <ThemeToggle />
+          </div>
         </header>
 
-        <section className="mb-6 rounded-lg border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <div className="flex flex-col gap-1 lg:col-span-2">
-              <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                Keyword
-              </label>
-              <input
-                value={filters.query}
-                onChange={(e) => update("query", e.target.value)}
-                placeholder="Search name, description..."
-                className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm hover:border-zinc-400 focus:border-black focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-zinc-500 dark:focus:border-white"
-              />
-            </div>
-            <MultiSelect
-              label="Batch"
-              options={facets.batch}
-              value={filters.batch}
-              onChange={(v) => update("batch", v)}
-              searchable
-            />
-            <MultiSelect
-              label="Industry"
-              options={facets.industry}
-              value={filters.industry}
-              onChange={(v) => update("industry", v)}
-            />
-            <MultiSelect
-              label="Region"
-              options={facets.regions}
-              value={filters.regions}
-              onChange={(v) => update("regions", v)}
-              searchable
-            />
-            <MultiSelect
-              label="Tags"
-              options={facets.tags}
-              value={filters.tags}
-              onChange={(v) => update("tags", v)}
-              searchable
-            />
-            <BoolSelect
-              label="Hiring"
-              value={filters.isHiring}
-              onChange={(v) => update("isHiring", v)}
-            />
-            <BoolSelect
-              label="Top company"
-              value={filters.top_company}
-              onChange={(v) => update("top_company", v)}
-            />
-          </div>
-
-          <div className="mt-3">
-            <button
-              type="button"
-              onClick={() => setShowAdvanced((s) => !s)}
-              className="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
-            >
-              {showAdvanced ? "− Hide" : "+ Advanced"} options
-            </button>
-          </div>
-
-          {showAdvanced && (
-            <div className="mt-3 grid grid-cols-2 gap-4 border-t border-zinc-200 pt-4 md:grid-cols-4 dark:border-zinc-800">
-              <BoolSelect
-                label="Nonprofit"
-                value={filters.nonprofit}
-                onChange={(v) => update("nonprofit", v)}
-              />
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                  Max companies
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={500}
-                  value={max}
-                  onChange={(e) => setMax(Number(e.target.value))}
-                  className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-black focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:focus:border-white"
-                />
-              </div>
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                  Concurrency
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={5}
-                  value={concurrency}
-                  onChange={(e) =>
-                    setConcurrency(Math.min(5, Math.max(1, Number(e.target.value))))
-                  }
-                  className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-black focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:focus:border-white"
-                />
-              </div>
-            </div>
-          )}
-
-          <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
-            <button
-              onClick={doCount}
-              disabled={counting || running}
-              className="rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800"
-            >
-              {counting ? "Counting..." : "Preview count"}
-            </button>
-            <button
-              onClick={doScrape}
-              disabled={running}
-              className="rounded-md bg-black px-4 py-1.5 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
-            >
-              {running ? "Scraping..." : "Start scrape"}
-            </button>
-            {activeFilterCount > 0 && (
-              <button
-                onClick={() => {
-                  setFilters(EMPTY);
-                  setTotal(null);
-                }}
-                className="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
-              >
-                Clear all ({activeFilterCount})
-              </button>
-            )}
-            <div className="ml-auto flex items-center gap-4 text-sm text-zinc-600 dark:text-zinc-400">
-              {total !== null && (
-                <span>{total.toLocaleString()} matching</span>
-              )}
-              {progress && (
-                <span>
-                  {progress.done}/{progress.total} · {withEmail} with email
+        {/* ------------------------------ Filters ------------------------------ */}
+        <section className={cn(panel, "p-4 sm:p-5")} aria-labelledby="filters-title">
+          <div className="mb-4 flex items-center gap-2">
+            <h2 id="filters-title" className="text-base leading-6 font-medium tracking-tight">
+              Find companies
+            </h2>
+            {activeFilterCount > 0 ? (
+              <>
+                <span className="grid h-[20px] min-w-[20px] place-items-center rounded-[5px] bg-tone-blue-bg px-1.5 text-[12px] font-semibold text-tone-blue-fg tabular-nums">
+                  {activeFilterCount}
                 </span>
+                <Button
+                  variant="ghost"
+                  className="ms-auto h-7 gap-1.5 px-2 text-[12.5px]"
+                  onClick={() => {
+                    setFilters(EMPTY);
+                    setTotal(null);
+                  }}
+                >
+                  <RotateCcw className="size-3.5" aria-hidden />
+                  Clear all
+                </Button>
+              </>
+            ) : null}
+          </div>
+
+          <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Field label="Keyword" className="sm:col-span-2">
+              <SearchField
+                value={filters.query}
+                onChange={(v) => update("query", v)}
+                onEnter={doCount}
+                placeholder="Search name, description…"
+              />
+            </Field>
+            <MultiSelect label="Batch" options={facets.batch} value={filters.batch} onChange={(v) => update("batch", v)} searchable />
+            <MultiSelect label="Industry" options={facets.industry} value={filters.industry} onChange={(v) => update("industry", v)} />
+            <MultiSelect label="Region" options={facets.regions} value={filters.regions} onChange={(v) => update("regions", v)} searchable />
+            <MultiSelect label="Tags" options={facets.tags} value={filters.tags} onChange={(v) => update("tags", v)} searchable />
+            <TriState label="Hiring" value={filters.isHiring} onChange={(v) => update("isHiring", v)} />
+            <TriState label="Top company" value={filters.top_company} onChange={(v) => update("top_company", v)} />
+          </div>
+
+          <div
+            inert={!showAdvanced}
+            className={cn(
+              "grid transition-[grid-template-rows,opacity] duration-250 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
+              showAdvanced ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+            )}
+          >
+            <div className="min-h-0 overflow-hidden">
+              <div className="mt-4 grid grid-cols-1 gap-4 border-t border-dashed border-border pt-4 sm:grid-cols-2 lg:grid-cols-4">
+                <TriState label="Nonprofit" value={filters.nonprofit} onChange={(v) => update("nonprofit", v)} />
+                <Field label="Max companies" hint={<span className="text-[11.5px] text-foreground/40">1–500</span>}>
+                  <input
+                    type="number"
+                    min={1}
+                    max={500}
+                    value={max}
+                    onChange={(e) => setMax(Number(e.target.value))}
+                    className={cn(field, "tabular-nums")}
+                  />
+                </Field>
+                <Field label="Concurrency" hint={<span className="text-[11.5px] text-foreground/40">1–5</span>}>
+                  <input
+                    type="number"
+                    min={1}
+                    max={5}
+                    value={concurrency}
+                    onChange={(e) => setConcurrency(Math.min(5, Math.max(1, Number(e.target.value))))}
+                    className={cn(field, "tabular-nums")}
+                  />
+                </Field>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+            <Button
+              variant="ghost"
+              aria-expanded={showAdvanced}
+              onClick={() => setShowAdvanced((s) => !s)}
+              className="gap-1.5 px-2.5"
+            >
+              <ChevronDown
+                className={cn("size-4 transition-transform duration-200", !showAdvanced && "-rotate-90")}
+                aria-hidden
+              />
+              Advanced
+              <span className="text-foreground/40 tabular-nums">
+                · max {max}, ×{concurrency}
+              </span>
+            </Button>
+            <div className="ms-auto flex flex-wrap items-center gap-2">
+              {total !== null ? (
+                <span className="me-1 text-[13px] text-foreground/60">
+                  <span className="font-semibold text-foreground tabular-nums">{nf.format(total)}</span> matching
+                </span>
+              ) : null}
+              <Button onClick={doCount} disabled={counting || running}>
+                <Target className="size-4" aria-hidden />
+                {counting ? "Counting…" : "Preview count"}
+              </Button>
+              {running ? (
+                <Button onClick={stop} className="text-destructive ring-destructive/30 hover:bg-destructive/[0.06] hover:text-destructive">
+                  <Square className="size-3.5" aria-hidden />
+                  Stop
+                </Button>
+              ) : (
+                <Button variant="primary" onClick={doScrape}>
+                  <Play className="size-4" aria-hidden />
+                  Start scrape
+                </Button>
               )}
             </div>
           </div>
-          {error && (
-            <div className="mt-3 rounded-md border border-red-300 bg-red-50 p-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
-              {error}
+
+          {error ? (
+            <div
+              role="alert"
+              className="mt-3 flex items-start gap-2 rounded-lg bg-destructive/[0.07] px-3 py-2.5 text-[13px] text-destructive ring-1 ring-inset ring-destructive/20"
+            >
+              <CircleAlert className="mt-px size-4 shrink-0" aria-hidden />
+              <span className="min-w-0 break-words">{error}</span>
             </div>
-          )}
+          ) : null}
         </section>
 
-        <section className="rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
-          <div className="flex flex-wrap items-center gap-3 border-b border-zinc-200 p-3 dark:border-zinc-800">
-            <div className="text-sm font-medium">
-              Results{" "}
-              <span className="font-normal text-zinc-500">
-                ({filteredRows.length}
-                {filteredRows.length !== rows.length && ` of ${rows.length}`} ·{" "}
-                {filteredWithEmail} with email)
-              </span>
-            </div>
-            <input
-              value={resultQuery}
-              onChange={(e) => setResultQuery(e.target.value)}
-              placeholder="Filter by name, email, tag..."
-              className="w-56 rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm focus:border-black focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:focus:border-white"
+        {/* ------------------------------ Stats ------------------------------ */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard
+            icon={Buildings}
+            tone="blue"
+            label="Matching companies"
+            value={total !== null ? nf.format(total) : "—"}
+            caption={total !== null ? `Scraping up to ${nf.format(Math.min(max, total))} of them` : "Run Preview count to see how many match"}
+          />
+          <StatCard
+            icon={Gauge}
+            tone="violet"
+            label="Scraped"
+            value={
+              <>
+                {nf.format(done)}
+                <span className="text-[17px] font-medium text-foreground/35"> / {planned ? nf.format(planned) : "—"}</span>
+              </>
+            }
+            caption={running ? `${pct(done, planned)}% · ${concurrency} at a time` : rows.length ? "Run finished" : "Not started"}
+          >
+            <TickMeter value={done} total={planned} running={running} />
+          </StatCard>
+          <StatCard
+            icon={Mail}
+            tone="green"
+            label="Emails found"
+            value={nf.format(withEmail)}
+            caption={rows.length ? `${pct(withEmail, rows.length)}% hit rate · ${nf.format(noEmail)} without` : "Hit rate shows as rows arrive"}
+          >
+            <SplitBar
+              parts={[
+                { label: "found", value: withEmail, color: "var(--tone-green-solid)" },
+                { label: "none", value: noEmail, color: "color-mix(in oklch, var(--foreground) 14%, transparent)" },
+                { label: "failed", value: failed, color: "var(--tone-orange-solid)" },
+              ]}
             />
-            <select
-              value={emailFilter}
-              onChange={(e) =>
-                setEmailFilter(e.target.value as "all" | "with" | "without")
-              }
-              className="rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-            >
-              <option value="all">All emails</option>
-              <option value="with">With email</option>
-              <option value="without">No email</option>
-            </select>
-            <select
-              value={hiringFilter}
-              onChange={(e) =>
-                setHiringFilter(e.target.value as "all" | "yes" | "no")
-              }
-              className="rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-            >
-              <option value="all">Any hiring</option>
-              <option value="yes">Hiring</option>
-              <option value="no">Not hiring</option>
-            </select>
-            {(resultQuery || emailFilter !== "all" || hiringFilter !== "all") && (
-              <button
-                onClick={() => {
-                  setResultQuery("");
-                  setEmailFilter("all");
-                  setHiringFilter("all");
-                }}
-                className="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
-              >
-                Clear
-              </button>
+          </StatCard>
+          <StatCard
+            icon={CircleAlert}
+            tone="orange"
+            label="Failed"
+            value={nf.format(failed)}
+            caption={failed ? "Timeouts, missing or unreachable sites" : "No failures"}
+          />
+        </div>
+
+        {/* ------------------------------ Charts ------------------------------ */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <div className={cn(panel, "p-5")}>
+            {sources.length ? (
+              <PieChart title="Where emails were found" data={sources} />
+            ) : (
+              <EmptyChart title="Where emails were found">Pages that gave up an email will show here.</EmptyChart>
             )}
-            <div className="ml-auto flex gap-2">
-              <button
-                onClick={() => downloadCsv(csvAll, "all")}
-                disabled={!rows.length}
-                className="rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800"
-              >
-                Download all ({rows.length})
-              </button>
-              <button
-                onClick={() => downloadCsv(csvFiltered, "filtered")}
-                disabled={
-                  !filteredRows.length || filteredRows.length === rows.length
-                }
-                className="rounded-md bg-black px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
-              >
-                Download filtered ({filteredRows.length})
-              </button>
-            </div>
           </div>
-          <div className="overflow-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-zinc-100 text-xs uppercase tracking-wide text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
-                <tr>
-                  <th className="px-3 py-2 text-left">Company</th>
-                  <th className="px-3 py-2 text-left">Email</th>
-                  <th className="px-3 py-2 text-left">Website</th>
-                  <th className="px-3 py-2 text-left">Batch</th>
-                  <th className="px-3 py-2 text-left">Industry</th>
-                  <th className="px-3 py-2 text-left">Location</th>
-                  <th className="px-3 py-2 text-left">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredRows.map((r) => (
-                  <tr
-                    key={r.company.id}
-                    className="border-t border-zinc-100 dark:border-zinc-900"
-                  >
-                    <td className="px-3 py-2">
-                      <div className="font-medium">{r.company.name}</div>
-                      <div className="text-xs text-zinc-500">
-                        {r.company.one_liner}
-                      </div>
-                    </td>
-                    <td className="px-3 py-2">
-                      {r.email ? (
-                        <a
-                          className="text-blue-600 hover:underline dark:text-blue-400"
-                          href={`mailto:${r.email}`}
-                        >
-                          {r.email}
-                        </a>
-                      ) : (
-                        <span className="text-zinc-400">—</span>
-                      )}
-                    </td>
-                    <td className="px-3 py-2">
-                      {r.company.website ? (
-                        <a
-                          href={r.company.website}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-blue-600 hover:underline dark:text-blue-400"
-                        >
-                          {safeHost(r.company.website)}
-                        </a>
-                      ) : (
-                        <span className="text-zinc-400">—</span>
-                      )}
-                    </td>
-                    <td className="px-3 py-2 text-zinc-600 dark:text-zinc-400">
-                      {r.company.batch ?? "—"}
-                    </td>
-                    <td className="px-3 py-2 text-zinc-600 dark:text-zinc-400">
-                      {r.company.industry ?? "—"}
-                    </td>
-                    <td className="px-3 py-2 text-zinc-600 dark:text-zinc-400">
-                      {r.company.location ?? "—"}
-                    </td>
-                    <td className="px-3 py-2 text-xs">
-                      {r.error ? (
-                        <span className="text-amber-600 dark:text-amber-400">
-                          {r.error}
-                        </span>
-                      ) : r.email ? (
-                        <span className="text-green-600 dark:text-green-400">ok</span>
-                      ) : (
-                        <span className="text-zinc-500">no email</span>
-                      )}
-                    </td>
-                  </tr>
+          <div className={cn(panel, "p-5")}>
+            {industries.length ? (
+              <PieChart title="Industries scraped" data={industries} />
+            ) : (
+              <EmptyChart title="Industries scraped">The mix of industries in this run.</EmptyChart>
+            )}
+          </div>
+          <section className={cn(panel, "flex flex-col gap-5 p-5")} aria-labelledby="batches-title">
+            <h2 id="batches-title" className="text-base leading-6 font-medium tracking-tight">
+              Hit rate by batch
+            </h2>
+            {batches.length ? (
+              <ul className="flex flex-col gap-3.5">
+                {batches.map(([b, v]) => (
+                  <li key={b} className="flex flex-col gap-1.5">
+                    <div className="flex items-baseline justify-between gap-3 text-[13px]">
+                      <span className="truncate text-foreground/85">{b}</span>
+                      <span className="shrink-0 font-mono text-[12px] text-foreground/55 tabular-nums">
+                        {v.found}/{v.total} · <span className="font-medium text-foreground">{pct(v.found, v.total)}%</span>
+                      </span>
+                    </div>
+                    <SplitBar
+                      parts={[
+                        { label: "found", value: v.found, color: "var(--tone-green-solid)" },
+                        { label: "rest", value: v.total - v.found, color: "color-mix(in oklch, var(--foreground) 10%, transparent)" },
+                      ]}
+                    />
+                  </li>
                 ))}
-                {!filteredRows.length && (
-                  <tr>
-                    <td
-                      colSpan={7}
-                      className="px-3 py-10 text-center text-sm text-zinc-500"
-                    >
-                      {rows.length
-                        ? "No matches for current filter."
-                        : "No results yet. Pick filters and start scrape."}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      </div>
+              </ul>
+            ) : (
+              <p className="flex flex-1 items-center justify-center py-8 text-center text-[13px] text-foreground/50">
+                Each batch’s share of companies with an email.
+              </p>
+            )}
+          </section>
+        </div>
+
+        {/* ------------------------------ Results ------------------------------ */}
+        <div className={cn(panel, "overflow-hidden")}>
+          <RecordsTable<CompanyRecord>
+            title="Scraped companies"
+            rows={records}
+            columns={columns}
+            views={VIEWS}
+            pageSize={20}
+            pageSizes={[20, 50, 100]}
+            hideHeading
+            exportName="yc-companies"
+            onSelectionChange={setSelected}
+            emptyState={
+              <span className="flex flex-col items-center gap-1">
+                <span className="font-medium text-foreground/70">No results yet</span>
+                <span>Pick filters above and start a scrape.</span>
+              </span>
+            }
+            actions={
+              <div className="flex items-center gap-1.5">
+                {selected.length ? (
+                  <Button
+                    className="h-8 px-3 text-[13px]"
+                    disabled={!selectedRows.length}
+                    onClick={() => downloadCsv(toCsv(selectedRows), "selected")}
+                  >
+                    <Download className="size-4" aria-hidden />
+                    Selected ({selectedRows.length})
+                  </Button>
+                ) : null}
+                <Button
+                  variant="primary"
+                  className="h-8 px-3 text-[13px]"
+                  disabled={!rows.length}
+                  onClick={() => downloadCsv(toCsv(rows), "all")}
+                >
+                  <Download className="size-4" aria-hidden />
+                  Download CSV ({nf.format(rows.length)})
+                </Button>
+              </div>
+            }
+          />
+        </div>
+      </main>
     </div>
   );
 }
